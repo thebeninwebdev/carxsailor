@@ -5,7 +5,7 @@ import {VehicleModel} from "@/models/Vehicle";
 import {VendorProfileModel} from "@/models/VendorProfile";
 import {InquiryModel} from "@/models/Inquiry";
 import {money} from "@/lib/utils";
-import {adminNotificationEmail,appUrl} from "./config";
+import {adminNotificationEmails,appUrl} from "./config";
 import {renderEmail,type ListingEmailKind} from "./templates";
 import {sendTransactionalEmail} from "./send-email";
 import {scheduleNotification} from "./schedule";
@@ -38,6 +38,16 @@ export function notifyInquiryAdmin(inquiryId:string){
     if(!customer)throw new Error("Inquiry customer no longer exists.");
     const reference=String(inquiry.reference||inquiry._id);
     const rendered=renderEmail({kind:"admin-inquiry",customerName:customer.name,customerEmail:customer.email,title:String(car.title),price:money(Number(car.price)),message:String(inquiry.message),reference,listingReference:String(car._id),submittedAt:new Date(inquiry.createdAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}),adminUrl:appUrl("/admin/inquiries#inquiry-"+encodeURIComponent(reference)),listingUrl:appUrl("/cars/"+encodeURIComponent(String(car.slug)))});
-    return sendTransactionalEmail({to:adminNotificationEmail(),replyTo:customer.email,template:"admin-inquiry",idempotencyKey:"admin-inquiry-"+inquiryId,...rendered});
+    return Promise.all(adminNotificationEmails().map((to,index)=>sendTransactionalEmail({to,replyTo:customer.email,template:"admin-inquiry",idempotencyKey:"admin-inquiry-"+inquiryId+"-"+index,...rendered})));
+  });
+}
+
+export function notifyListingAdmin(listingId:string){
+  scheduleNotification("admin-listing",async()=>{
+    await connectMongoose();
+    const car=await VehicleModel.findById(listingId).select("title createdAt").lean();
+    if(!car)throw new Error("Listing no longer exists.");
+    const rendered=renderEmail({kind:"admin-listing",title:String(car.title),reference:String(car._id),submittedAt:new Date(car.createdAt).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}),adminUrl:appUrl("/admin/cars/"+encodeURIComponent(String(car._id)))});
+    return Promise.all(adminNotificationEmails().map((to,index)=>sendTransactionalEmail({to,template:"admin-listing",idempotencyKey:"admin-listing-"+listingId+"-"+index,...rendered})));
   });
 }

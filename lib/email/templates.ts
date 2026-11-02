@@ -8,6 +8,7 @@ export type EmailTemplate =
   | {kind: "verification" | "password-reset" | "magic-link"; name?: string; url: string; expiresInMinutes: number}
   | {kind: ListingEmailKind; name?: string; title: string; reference: string; url?: string; reason?: string}
   | {kind: "inquiry"; name?: string; title: string; reference: string; url: string}
+  | {kind: "admin-listing"; title: string; reference: string; submittedAt: string; adminUrl: string}
   | {kind: "admin-inquiry"; customerName?: string; customerEmail: string; title: string; price: string; message: string; reference: string; listingReference: string; submittedAt: string; adminUrl: string; listingUrl: string};
 export type RenderedEmail = {subject: string; html: string; text: string};
 function layout(subject: string, paragraphs: string[], cta?: {label: string; url: string}, secondaryCta?: {label: string; url: string}): RenderedEmail {
@@ -41,6 +42,8 @@ export function renderEmail(props: EmailTemplate): RenderedEmail {
       return layout("Update regarding your CarXSailor listing", [greeting, `Your listing for ${props.title} was not approved and needs changes before it can be published.`, "Listing reference: " + props.reference, ...(props.reason ? ["Reason: " + props.reason] : []), "Review and edit the listing in your seller workspace. Saving your changes will submit it for review again."], props.url ? {label:"Review Listing", url:props.url} : undefined);
     case "inquiry":
       return layout("New inquiry about your CarXSailor listing", [greeting, `You have a new inquiry about ${props.title}.`, "Listing reference: " + props.reference, "Sign in to your seller workspace to read the inquiry."], {label:"View Inquiry", url:props.url});
+    case "admin-listing":
+      return layout(`New Car Listing - ${props.title}`, ["A seller submitted a new car listing for review.", `Listing reference: ${props.reference}`, `Submitted: ${props.submittedAt}`], {label:"Review Listing",url:props.adminUrl});
     case "admin-inquiry":
       return layout(`New Car Inquiry - ${props.title}`, ["New inquiry received",`A customer is interested in ${props.title}.`,`Price: ${props.price}`,`Inquiry reference: ${props.reference}`,`Customer: ${props.customerName?.trim()||"Name not provided"}`,`Email: ${props.customerEmail}`,`Message:\n${props.message}`,`Listing reference: ${props.listingReference}`,`Submitted: ${props.submittedAt}`], {label:"View Inquiry",url:props.adminUrl}, {label:"View car listing",url:props.listingUrl});
   }

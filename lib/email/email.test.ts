@@ -2,7 +2,7 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 vi.mock("server-only",()=>({}));
 const mocks=vi.hoisted(()=>({send:vi.fn()}));
 vi.mock("./resend",()=>({getResendClient:()=>({emails:{send:mocks.send}})}));
-import {adminNotificationEmail,appUrl,emailConfig,getEmailRecipient} from "./config";
+import {adminNotificationEmail,adminNotificationEmails,appUrl,emailConfig,getEmailRecipient} from "./config";
 import {renderEmail} from "./templates";
 import {sendTransactionalEmail} from "./send-email";
 import {sendAuthEmail} from "./auth-emails";
@@ -21,6 +21,7 @@ describe("email routing",()=>{
     expect(console.info).toHaveBeenCalledWith("[Email]",{template:"welcome",resendId:"email-id"});
   });
   it("uses the CarXSailor support inbox as the admin notification fallback",()=>expect(adminNotificationEmail({EMAIL_FROM_ADDRESS:"admin@swiftdu.example"})).toBe("support@carxsailor.com"));
+  it("always includes the operations inboxes in admin notifications",()=>expect(adminNotificationEmails({ADMIN_NOTIFICATION_EMAIL:"admin@example.com"})).toEqual(["israeledosa07@gmail.com","andeosaghae912@gmail.com","admin@example.com"]));
   it("supports the original combined sender variable",()=>{
     expect(emailConfig({EMAIL_FROM:"CarXSailor <noreply@verified.example.com>"}).from).toBe("CarXSailor <noreply@verified.example.com>");
   });

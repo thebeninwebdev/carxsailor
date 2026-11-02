@@ -1,6 +1,6 @@
 import "server-only";
 import {randomUUID} from "node:crypto";
-import {notifyListingOwner} from "./email/notifications";
+import {notifyListingAdmin,notifyListingOwner} from "./email/notifications";
 import mongoose from "mongoose";
 import {z} from "zod";
 import {getCurrentUser} from "./auth";
@@ -13,7 +13,7 @@ import {VendorProfileModel} from "@/models/VendorProfile";
 import {AuditLogModel} from "@/models/AuditLog";
 import {getImageStorageProvider, validateVehicleImage} from "./storage/provider";
 import type {VehicleStatus} from "@/types";
-import {calculateVehiclePrice} from "./pricing";
+import {calculateVehiclePrice} from "./pricing";import {rentalOccasionValues} from "./rental-dss/occasions";import {rentalPriorities} from "./rental-dss/types";
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, "Invalid listing ID.");
 const listingBase=z.object({
@@ -127,6 +127,7 @@ export async function createListing(form:FormData):Promise<MutationSuccess> {
   }
   invalidateInventory();
   notifyListingOwner("car-submitted",id);
+  notifyListingAdmin(id);
   return {destination:"/vendor/cars/"+id,message:"Listing submitted for admin review."};
 }
 export async function editListing(form:FormData):Promise<MutationSuccess> {
@@ -138,7 +139,7 @@ export async function editListing(form:FormData):Promise<MutationSuccess> {
   if(!["DRAFT","REJECTED","PENDING_REVIEW","ACTIVE","SUSPENDED"].includes(car.status)) throw new MutationError("This listing cannot be edited in its current status.",409);
   const sellerPrice=v.listingType==="SELL_AND_RENT"?v.sellerPrice:undefined;const {city,rentalPricePerDay,...details}=v;const pricing=sellerPrice?calculateVehiclePrice(sellerPrice):{};
   const result=await VehicleModel.updateOne({_id:id,vendorId:vendor._id,updatedAt:car.updatedAt},
-    {$set:{...details,...pricing,rental:{enabled:true,pricePerDay:rentalPricePerDay},title:`${v.year} ${v.make} ${v.model}`,"location.city":city,status:"PENDING_REVIEW",isFeatured:false},...(v.listingType==="RENT_ONLY"?{$unset:{sellerPrice:1,serviceFeeRate:1,serviceFeeAmount:1,price:1}}:{})},
+    {$set:{...details,...pricing,"rental.enabled":true,"rental.pricePerDay":rentalPricePerDay,title:`${v.year} ${v.make} ${v.model}`,"location.city":city,status:"PENDING_REVIEW",isFeatured:false},...(v.listingType==="RENT_ONLY"?{$unset:{sellerPrice:1,serviceFeeRate:1,serviceFeeAmount:1,price:1}}:{})},
     {runValidators:true});
   if(result.matchedCount!==1) throw new MutationError("The listing changed. Reload and try again.",409);
   invalidateInventory();
@@ -163,13 +164,16 @@ export async function adminEditListing(form:FormData):Promise<MutationSuccess> {
   const features=[...new Set(form.getAll("feature").filter((value):value is string=>typeof value==="string").map(value=>value.trim()).filter(Boolean))].slice(0,50);
   const car=await VehicleModel.findById(input.id).select("+vin").lean();
   if(!car) throw new MutationError("Listing not found.",404);
+  const rentalDecisionSupport={enabled:raw.rentalDecisionSupportEnabled==="true",traits:Object.fromEntries(rentalPriorities.map(key=>[key,parse(optionalScore,raw[`rentalTrait_${key}`])])),occasionSuitability:Object.fromEntries(rentalOccasionValues.map(key=>[key,parse(optionalScore,raw[`rentalOccasion_${key}`])]))};
+  const rentalUpdate=car.rental?.enabled?{rental:{...car.rental,decisionSupport:rentalDecisionSupport}}:{};
   const condition={overall:input.conditionOverall,engine:input.conditionEngine,transmission:input.conditionTransmission,suspension:input.conditionSuspension,brakes:input.conditionBrakes,airConditioning:input.conditionAirConditioning,body:input.conditionBody,interior:input.conditionInterior,tyres:input.conditionTyres};
   const ratings={fuelEconomyRating:input.fuelEconomyRating,reliabilityRating:input.reliabilityRating,maintenanceCostRating:input.maintenanceCostRating,comfortRating:input.comfortRating,performanceRating:input.performanceRating,practicalityRating:input.practicalityRating};
-  const pricing=calculateVehiclePrice(input.sellerPrice);const update={make:input.make,model:input.model,trim:input.trim,year:input.year,...pricing,mileage:input.mileage,transmission:input.transmission,fuelType:input.fuelType,bodyType:input.bodyType,origin:input.origin,numberOfSeats:input.numberOfSeats,location:{country:input.country,state:input.state,city:input.city},description:input.description,features,condition,...ratings,inspectionStatus:input.inspectionStatus,accidentHistory:input.accidentHistory,vin:input.vin,title:`${input.year} ${input.make} ${input.model}`};
+  const pricing=calculateVehiclePrice(input.sellerPrice);const update={make:input.make,model:input.model,trim:input.trim,year:input.year,...pricing,mileage:input.mileage,transmission:input.transmission,fuelType:input.fuelType,bodyType:input.bodyType,origin:input.origin,numberOfSeats:input.numberOfSeats,location:{country:input.country,state:input.state,city:input.city},description:input.description,features,condition,...ratings,inspectionStatus:input.inspectionStatus,accidentHistory:input.accidentHistory,vin:input.vin,...rentalUpdate,title:`${input.year} ${input.make} ${input.model}`};
   const changed=[...changedFields(car as unknown as Record<string,unknown>,update as Record<string,unknown>).filter(field=>field!=="condition"),...Object.entries(condition).filter(([field,value])=>JSON.stringify(car.condition?.[field as keyof typeof condition])!==JSON.stringify(value)).map(([field])=>"condition."+field)];
+  if(!changed.length) return {destination:"/admin/cars/"+input.id,message:"No listing changes to save."};
   const result=await VehicleModel.updateOne({_id:input.id,updatedAt:car.updatedAt},{$set:update},{runValidators:true});
   if(result.matchedCount!==1) throw new MutationError("The listing changed while you were editing it. Reload and try again.",409);
-  await AuditLogModel.create({actorId:user.id,action:"EDIT_LISTING",targetType:"VEHICLE",targetId:input.id,metadata:{changedFields:changed.filter(field=>field!=="vin"),...(changed.includes("vin")?{vinChanged:true}:{})}});
+  await AuditLogModel.create({actorId:user.id,action:"ADMIN_EDIT_VEHICLE",targetType:"VEHICLE",targetId:input.id,metadata:{vehicleId:input.id,vendorId:String(car.vendorId),changedFields:changed.filter(field=>field!=="vin"),...(changed.includes("vin")?{vinChanged:true}:{})}});
   invalidateInventory();
   return {destination:"/admin/cars/"+input.id,message:"Car information updated successfully."};
 }

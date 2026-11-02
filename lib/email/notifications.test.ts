@@ -37,13 +37,14 @@ it("does not invent a rejection reason when no field exists on the listing",asyn
   expect(mocks.send).not.toHaveBeenCalled();
   await mocks.after.mock.calls[0][0]();
   const email=mocks.send.mock.calls[0][0];
-  expect(email).toMatchObject({to:"admin@example.com",replyTo:"owner@example.com",template:"admin-inquiry",idempotencyKey:"admin-inquiry-inquiry"});
+  expect(email).toMatchObject({to:"israeledosa07@gmail.com",replyTo:"owner@example.com",template:"admin-inquiry",idempotencyKey:"admin-inquiry-inquiry-0"});
   expect(email.subject).toContain("2020 Toyota Camry");
   expect(email.text).toContain("CX-INQ-A83F2");
   expect(email.text).toContain("₦15,500,000");
   expect(email.text).toContain("https://app.example.com/admin/inquiries#inquiry-CX-INQ-A83F2");
   expect(email.html).not.toContain("<script>Interested</script>");
   expect(email.html).toContain("&lt;script&gt;Interested&lt;/script&gt;");
+  expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({to:"andeosaghae912@gmail.com",template:"admin-inquiry"}));
 });
 it("contains post-commit lookup failures",async()=>{
   mocks.owner.mockResolvedValue(null);

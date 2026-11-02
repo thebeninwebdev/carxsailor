@@ -1,0 +1,6 @@
+export const rentalOccasions=[
+  ["WEDDING","Wedding","A wedding, reception or convoy."],["TRADITIONAL_WEDDING","Traditional Wedding","A traditional marriage ceremony."],["INTRODUCTION","Introduction / Engagement","An introduction or engagement."],["BIRTHDAY","Birthday / Celebration","A birthday or special celebration."],["GRADUATION","Graduation","A graduation celebration."],["CORPORATE","Corporate / Business Event","A business or corporate occasion."],["AIRPORT_PICKUP","Airport Pickup","An airport arrival or pickup."],["FUNERAL","Funeral / Burial","A funeral, burial or memorial."],["ROAD_TRIP","Road Trip","A journey outside town."],["DATE_NIGHT","Date Night","An evening out."],["PHOTOSHOOT","Photoshoot / Video Shoot","A photo or video production."],["VIP_MOVEMENT","VIP / Executive Movement","Executive or VIP transport."],["CHURCH_EVENT","Church Event","A church programme or service."],["FAMILY_OUTING","Family Outing","A family day out."],["OTHER","Other","Another occasion."],
+] as const;
+export type RentalOccasion=typeof rentalOccasions[number][0];
+export const rentalOccasionValues=rentalOccasions.map(([value])=>value) as [RentalOccasion,...RentalOccasion[]];
+export const rentalOccasionMap=Object.fromEntries(rentalOccasions.map(([value,label,description])=>[value,{label,description}])) as Record<RentalOccasion,{label:string;description:string}>;

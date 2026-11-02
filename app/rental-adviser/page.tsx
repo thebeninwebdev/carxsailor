@@ -1,0 +1,4 @@
+import {RentalAdviser} from "@/components/rental-adviser/rental-adviser";
+import {pageMetadata} from "@/lib/seo";
+export const metadata=pageMetadata("Find the Right Rental Car for Your Occasion","Tell Carxsailor your occasion, daily rental budget and priorities for explainable rental recommendations.","/rental-adviser");
+export default function Page(){return <div className="bg-[#f1f2ec] py-14 sm:py-20"><div className="container"><div className="mx-auto mb-10 max-w-3xl text-center"><p className="eyebrow">CARXSAILOR RENTALS</p><h1 className="display mt-4 text-5xl sm:text-6xl">Find the right car for your occasion.</h1><p className="mt-6 text-lg leading-8 text-[#68756f]">Tell us where you&apos;re going, what matters to you and your budget. Carxsailor will recommend rentals that fit.</p></div><RentalAdviser/></div></div>}

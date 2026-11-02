@@ -3,6 +3,7 @@ import {z} from "zod";
 import {supportEmail} from "@/lib/contact";
 type Environment=Record<string,string|undefined>;
 const fallbackSender="CarXSailor <onboarding@resend.dev>";
+const requiredAdminRecipients=["israeledosa07@gmail.com","andeosaghae912@gmail.com"];
 export function emailConfig(env:Environment=process.env){
   const splitAddress=env.EMAIL_FROM_ADDRESS?.trim();
   const splitName=env.EMAIL_FROM_NAME?.trim()||"CarXSailor";
@@ -22,6 +23,12 @@ export function adminNotificationEmail(env:Environment=process.env){
   const email=env.ADMIN_NOTIFICATION_EMAIL?.trim()||supportEmail;
   if(!z.email().safeParse(email).success)throw new Error("Set ADMIN_NOTIFICATION_EMAIL to a valid admin address. The inquiry remains saved, but no admin notification was sent.");
   return email;
+}
+export function adminNotificationEmails(env:Environment=process.env){
+  const configured=[env.ADMIN_NOTIFICATION_EMAIL,...(env.ADMIN_NOTIFICATION_EMAILS?.split(",")||[])].map(value=>value?.trim()).filter((value):value is string=>Boolean(value));
+  const recipients=[...new Set([...requiredAdminRecipients,...configured])];
+  for(const email of recipients)if(!z.email().safeParse(email).success)throw new Error("Set ADMIN_NOTIFICATION_EMAILS to comma-separated valid email addresses.");
+  return recipients;
 }
 export function appUrl(path="/",env:Environment=process.env){
   const configured=env.NEXT_PUBLIC_APP_URL||env.BETTER_AUTH_URL;

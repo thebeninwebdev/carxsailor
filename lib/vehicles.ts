@@ -25,6 +25,7 @@ export async function listRecommendationVehicles(){
   const rows=await VehicleModel.find(await activeFilter(saleListingFilter)).select(projection).slice("images",1).sort({createdAt:-1,_id:1}).lean();
   return rows.map(row=>serialize(row as unknown as Row));
 }
+export async function listRentalRecommendationVehicles(){const projection="vendorId title slug description make model year listingType price rental mileage transmission fuelType bodyType numberOfSeats location images features condition inspectionStatus status isFeatured createdAt";const rows=await VehicleModel.find(await activeFilter({$and:[rentalListingFilter,{"rental.decisionSupport.enabled":true}]})).select(projection).slice("images",1).sort({createdAt:-1,_id:1}).lean();return rows.map(row=>serialize(row as unknown as Row));}
 export async function findActiveVehicleBySlug(slug:string){
   const row=await VehicleModel.findOne(await activeFilter({slug})).lean();
   return row?serialize(row as unknown as Row):null;
