@@ -1,5 +1,5 @@
 import {expect,it} from "vitest";
-import {adminWhatsAppNumber,buildSellerInquiryAdminWhatsAppUrl,buildWhatsAppInquiryUrl} from "./whatsapp";
+import {adminWhatsAppNumber,buildRentalInquiryWhatsAppUrl,buildSellerInquiryAdminWhatsAppUrl,buildWhatsAppInquiryUrl} from "./whatsapp";
 const vehicle={year:2018,make:"Toyota",model:"Camry",price:"₦15,500,000"};
 it("builds an encoded contextual WhatsApp URL before submission",()=>{
   const result=new URL(buildWhatsAppInquiryUrl({vehicle,listingUrl:"https://carxsailor.example/cars/toyota-camry"}));
@@ -24,4 +24,14 @@ it("builds a contextual admin WhatsApp URL for a seller's new inquiry",()=>{
   expect(message).toContain("2018 Toyota Camry");
   expect(message).toContain("Inquiry reference: CX-INQ-A83F2");
   expect(message).toContain("https://carxsailor.example/cars/toyota-camry");
+});
+it("routes rental enquiries to the CarXSailor contact with the full daily price and listing",()=>{
+  const result=new URL(buildRentalInquiryWhatsAppUrl({vehicle:{...vehicle,price:"₦105,000"},listingUrl:"https://carxsailor.example/cars/toyota-camry"}));
+  expect(result.origin+result.pathname).toBe("https://wa.me/"+adminWhatsAppNumber());
+  const message=result.searchParams.get("text");
+  expect(message).toContain("Hello CarXSailor");
+  expect(message).toContain("2018 Toyota Camry");
+  expect(message).toContain("Rental price: ₦105,000/day");
+  expect(message).toContain("https://carxsailor.example/cars/toyota-camry");
+  expect(message).toContain("Is it currently available?");
 });

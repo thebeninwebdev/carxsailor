@@ -45,3 +45,18 @@ export function buildSellerInquiryAdminWhatsAppUrl({vehicle,listingUrl,inquiryRe
     "Please help me follow up on this inquiry.",
   ]);
 }
+
+/** Rental enquiries always go to CarXSailor, never to the listing vendor. */
+export function buildRentalInquiryWhatsAppUrl({vehicle,listingUrl}:Omit<WhatsAppInquiryOptions,"inquiryReference">){
+  return whatsAppUrl([
+    "Hello CarXSailor, I'm interested in renting this vehicle:",
+    "",
+    `${vehicle.year} ${vehicle.make} ${vehicle.model}`,
+    `Rental price: ${vehicle.price}/day`,
+    "",
+    "Listing:",
+    safeListingUrl(listingUrl),
+    "",
+    "Is it currently available?",
+  ]);
+}
